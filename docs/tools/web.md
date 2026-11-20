@@ -128,6 +128,9 @@ whitespace. For example, `SearXNG` selects the existing `searxng` provider.
   <Card title="Grok" icon="zap" href="/tools/grok-search">
     AI-synthesized answers with citations via xAI web grounding.
   </Card>
+  <Card title="Keenable" icon="search" href="/tools/keenable-search">
+    Agent-oriented web search with rich snippets and filters; 100k free searches per month with a free API key.
+  </Card>
   <Card title="Kimi" icon="moon" href="/tools/kimi-search">
     Structured results via Moonshot's search endpoint, with titles, URLs, and snippets.
   </Card>
@@ -166,6 +169,7 @@ whitespace. For example, `SearXNG` selects the existing `searxng` provider.
 | [Firecrawl](/tools/firecrawl)                    | Structured snippets                                | Via `firecrawl_search` tool                      | `FIRECRAWL_API_KEY`                                                                     |
 | [Gemini](/tools/gemini-search)                   | AI-synthesized + citations                         | --                                               | `GEMINI_API_KEY`                                                                        |
 | [Grok](/tools/grok-search)                       | AI-synthesized + citations                         | --                                               | xAI OAuth, `XAI_API_KEY`, or `plugins.entries.xai.config.webSearch.apiKey`              |
+| [Keenable](/tools/keenable-search)               | Structured snippets with long excerpts             | Site, publish/index dates, point-in-time, mode   | `KEENABLE_API_KEY` (100k free requests/mo; [pricing](https://keenable.ai/pricing))      |
 | [Kimi](/tools/kimi-search)                       | Structured results with titles, URLs, and snippets | --                                               | `KIMI_API_KEY` / `MOONSHOT_API_KEY`                                                     |
 | [MiniMax Search](/tools/minimax-search)          | Structured snippets                                | Region (`global` / `cn`)                         | `MINIMAX_CODE_PLAN_KEY` / `MINIMAX_CODING_API_KEY` / `MINIMAX_OAUTH_TOKEN`              |
 | [Ollama Web Search](/tools/ollama-search)        | Structured snippets                                | --                                               | None for signed-in local hosts; `OLLAMA_API_KEY` for direct `https://ollama.com` search |
@@ -448,6 +452,16 @@ session fingerprint so a resumed process cannot keep the old search policy.
 Turning search off for a session also removes it from OpenClaw's MCP tool list
 and invocation grant, while leaving unrelated tools available.
 
+On OpenClaw-managed Claude Code (`claude-cli`) turns, Claude Code's native
+`WebSearch` is kept by default, billed to the Claude login. It is kept only when
+the agent's tool policy allows `web_search` (so `tools.deny: ["group:web"]`
+removes it), search is enabled, and no OpenClaw provider is pinned or configured.
+A configured provider keeps priority: the agent then gets OpenClaw's `web_search`
+and no native duplicate. Turn native search off with
+`plugins.entries.anthropic.config.managedNativeTools.default: []`. Native
+`WebFetch` stays unavailable; use OpenClaw's `web_fetch`. See
+[CLI backends](/gateway/cli-backends#keeping-claude-code-orchestration-tools-on-managed-turns).
+
 Other external harnesses own their native tool behavior; configuring OpenClaw's
 managed provider does not establish that a third-party harness uses it.
 
@@ -629,10 +643,13 @@ active for the turn that actually calls it.
 
 ### x_search config
 
-With `enabled` omitted, `x_search` is exposed only when the active model's
-provider is `xai` and xAI credentials resolve. For an active model with a known
-non-xAI provider, set `plugins.entries.xai.config.xSearch.enabled` to `true` to
-opt in to cross-provider use. If the active model provider is missing or
+With `enabled` omitted, `x_search` is exposed when the active model's provider
+is `xai` and xAI credentials resolve. It is also exposed for a known non-xAI
+model provider when you signed in with Grok OAuth: those searches use only the
+OAuth credential, which draws on your SuperGrok or X Premium subscription, and
+never fall back to an API key. To use an xAI API key with a non-xAI model, set
+`plugins.entries.xai.config.xSearch.enabled` to `true` to opt in to
+cross-provider API billing. If the active model provider is missing or
 unresolved, the tool stays hidden. Set `enabled` to `false` to disable it for
 every provider. xAI credentials are always required.
 
@@ -643,7 +660,7 @@ every provider. xAI credentials are always required.
       xai: {
         config: {
           xSearch: {
-            enabled: true, // required for a known non-xAI model provider
+            enabled: true, // API-key billing with a non-xAI model; Grok OAuth needs no opt-in
             model: "grok-4.3",
             baseUrl: "https://api.x.ai/v1", // optional, overrides webSearch.baseUrl
             inlineCitations: false,
@@ -685,6 +702,10 @@ expiry.
 | `enable_video_understanding` | Let xAI inspect videos attached to matching posts      |
 
 `allowed_x_handles` and `excluded_x_handles` are mutually exclusive.
+
+Date bounds are inclusive UTC calendar days. OpenClaw sends the following UTC day
+as xAI's exclusive `to_date` bound; the date reported in the tool result remains
+the date you supplied.
 
 ### x_search example
 

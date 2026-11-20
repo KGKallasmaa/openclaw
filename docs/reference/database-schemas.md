@@ -207,7 +207,7 @@ retains the physical database's completed validation facts for later opens in th
 same process. Explicit retirement closes the host identity descriptor only after
 all sibling native handles have drained, preserving their POSIX locks.
 
-Shared-state commands load their registered domain directly. The remaining command
+Shared-state commands, including sandbox registry reads, load their registered domain directly. The remaining command
 runtime loads only when an operation needs it, so workers serving registered
 operations alone do not retain unrelated command modules. Preparation still
 finishes before synchronous database execution; writer admission and receipts
@@ -224,6 +224,8 @@ On Linux, transcript and shared-state SQLite readers sample `/proc/thread-self/i
 and completion. An operation that incurs at least 64 MiB of kernel-accounted
 storage reads emits one `heavy SQLite reader operation` warning through the
 existing logger, including `operation`, `readBytes`, `elapsedMs`, and worker IDs.
+`workerScript` names the bundled script, and Linux `nativeThreadId`, when available,
+matches the task under `/proc/<pid>/task/`; Node's `threadId` is a separate identity.
 The context retains the last transaction's existing session/row diagnostics,
 the outer `readerOperation`, and the agent ID for transcript workers. Nested
 owners share the outer measurement rather than counting the bytes twice.
